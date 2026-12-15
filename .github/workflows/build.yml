@@ -1,0 +1,25 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.11.1'}
+      - name: Fetch ncnn and models
+        run: |
+          V=20250503
+          curl -fsSL -o ncnn.zip https://github.com/Tencent/ncnn/releases/download/$V/ncnn-$V-android-vulkan.zip
+          unzip -q ncnn.zip && mv ncnn-$V-android-vulkan ncnn
+          mkdir -p app/src/main/assets
+          for m in upscayl-lite-4x upscayl-standard-4x; do
+            for e in param bin; do
+              curl -fsSL -o app/src/main/assets/$m.$e https://raw.githubusercontent.com/upscayl/upscayl/main/resources/models/$m.$e
+            done
+          done
+      - run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with: {name: apk, path: app/build/outputs/apk/debug/*.apk}
